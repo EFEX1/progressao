@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle Interno - Google Sheets Connect</title>
+    
+    <!-- Fontes e Ícones -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* Paleta de Cores */
+            --primary: #1E40AF;       /* Azul Profundo */
+            --primary-light: #3B82F6;
+            --secondary: #7C3AED;     /* Roxo Suave */
+            --secondary-light: #A78BFA;
+            --success: #16A34A;       /* Verde */
+            --warning: #F59E0B;       /* Amarelo */
+            --danger: #DC2626;        /* Vermelho Crítico */
+            --bg-body: #F8FAFC;       /* Cinza Claro */
+            --bg-card: #FFFFFF;       /* Branco */
+            --text-main: #1E293B;     /* Slate 800 */
+            --text-muted: #64748B;    /* Slate 500 */
+            --border: #E2E8F0;
+
+            /* Gradients */
+            --grad-primary: linear-gradient(135deg, #1E40AF 0%, #3B82F6 100%);
+            --grad-accent: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
+            --grad-card: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+
+            /* Efeitos */
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius: 12px;
+            --transition: all 0.3s ease;
+        }
+
+        /* Dark Mode Variables */
+        body.dark {
+            --bg-body: #0F172A;
+            --bg-card: #1E293B;
+            --text-main: #F1F5F9;
+            --text-muted: #94A3B8;
+            --border: #334155;
+            --grad-card: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            transition: background-color 0.3s, color 0.3s;
+            overflow-x: hidden;
+        }
+
+        /* --- Header Fixo --- */
+        header {
+            position: fixed;
+            top: 0; width: 100%;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .header-left h1 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+        .header-left p { margin: 2px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+        
+        .header-actions { display: flex; gap: 15px; align-items: center; }
+        
+        .btn-icon {
+            background: transparent; border: none; font-size: 1.2rem;
+            color: var(--text-muted); cursor: pointer; transition: var(--transition);
+        }
+        .btn-icon:hover { color: var(--primary); transform: scale(1.1); }
+
+        /* --- Layout Principal --- */
+        .main-container {
+            margin-top: 80px; 
+            padding: 2rem;
+            max-width: 1600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* --- Loading Screen --- */
+        #loading-screen {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 80vh; text-align: center;
+        }
+        .loading-box {
+            background: var(--bg-card); padding: 3rem; border-radius: var(--radius);
+            box-shadow: var(--shadow-md); border: 1px solid var(--border);
+            max-width: 500px;
+        }
+        
+        /* --- Filtros Sticky --- */
+        .filters-bar {
+            position: sticky; top: 75px; z-index: 900;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 1rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 2rem;
+            display: none; /* Inicialmente oculto */
+            flex-wrap: wrap; gap: 1rem; align-items: center;
+            border: 1px solid var(--border);
+        }
+        body.dark .filters-bar { background: rgba(30, 41, 59, 0.9); }
+
+        .filter-item { display: flex; flex-direction: column; min-width: 150px; flex: 1; }
+        .filter-item label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+        select {
+            padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-card); color: var(--text-main); font-size: 0.9rem;
+            outline: none; transition: border-color 0.2s;
+        }
+        select:focus { border-color: var(--primary); outline: 2px solid rgba(30, 64, 175, 0.2); }
+
+        .btn-reset {
+            background: var(--bg-body); border: 1px solid var(--border);
+            color: var(--text-main); padding: 8px 16px; border-radius: 6px;
+            cursor: pointer; font-weight: 600; height: 38px; margin-top: auto;
+        }
+        .btn-reset:hover { background: var(--border); }
+
+        /* --- KPIs --- */
+        .kpi-grid {
+            display: none; /* Inicialmente oculto */
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: var(--grad-card);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+        .kpi-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+        
+        .kpi-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+        .kpi-blue::before { background: var(--primary); }
+        .kpi-purple::before { background: var(--secondary); }
+        .kpi-green::before { background: var(--success); }
+        .kpi-red::before { background: var(--danger); }
+
+        .kpi-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .kpi-icon { 
+            width: 40px; height: 40px; border-radius: 10px; 
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; color: white;
+        }
+        .bg-blue { background: var(--grad-primary); }
+        .bg-purple { background: var(--grad-accent); }
+        .bg-green { background: linear-gradient(135deg, #16A34A, #4ADE80); }
+        .bg-red { background: linear-gradient(135deg, #DC2626, #F87171); }
+
+        .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; margin-bottom: 5px; }
+        .kpi-label { font-size: 0.9rem; color: var(--text-muted); font-weight: 500; }
+        
+        .badge { 
+            font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; 
+            background: #DEF7EC; color: #03543F; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .badge.warning { background: #FEF3C7; color: #92400E; }
+
+        /* --- Gráficos --- */
+        .charts-section { display: none; margin-bottom: 2rem; }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.5rem;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+
+        .col-span-12 { grid-column: span 12; }
+        .col-span-8 { grid-column: span 8; }
+        .col-span-6 { grid-column: span 6; }
+        .col-span-4 { grid-column: span 4; }
+
+        @media (max-width: 1200px) {
+            .col-span-8, .col-span-6, .col-span-4 { grid-column: span 12; }
+        }
+
+        .chart-header { display: flex; align-items: center; margin-bottom: 1rem; }
+        .chart-title { font-size: 1.1rem; font-weight: 600; color: var(--text-main); margin: 0; }
+
+        /* --- Tooltip Info Customizado CSS --- */
+        .chart-header .info-tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+            margin-left: 8px;
+            color: var(--text-muted);
+        }
+
+        .chart-header .info-tooltip:hover { color: var(--primary); }
+
+        .chart-header .info-tooltip .tooltip-text {
+            visibility: hidden;
+            width: 250px;
+            background-color: var(--text-main);
+            color: #fff;
+            text-align: left;
+            border-radius: 8px;
+            padding: 10px;
+            position: absolute;
+            z-index: 100;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -125px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.8rem;
+            font-weight: 400;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            line-height: 1.4;
+        }
+
+        .chart-header .info-tooltip .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: var(--text-main) transparent transparent transparent;
+        }
+
+        .chart-header .info-tooltip:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* --- Tabela --- */
+        .table-section { display: none; background: var(--bg-card); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+        .table-controls { padding: 1rem; display: flex; justify-content: space-between; background: var(--bg-body); border-bottom: 1px solid var(--border); }
+        .search-input {
+            padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border);
+            width: 300px; background: var(--bg-card); color: var(--text-main);
+        }
+        
+        .table-responsive { overflow-x: auto; max-height: 500px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { 
+            text-align: left; padding: 1rem; background: var(--bg-body); 
+            color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;
+            position: sticky; top: 0; z-index: 10; font-weight: 600;
+        }
+        td { padding: 1rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        tr:hover { background-color: rgba(0,0,0,0.02); }
+        body.dark tr:hover { background-color: rgba(255,255,255,0.02); }
+
+        .tag { padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .tag-danger { background: #FEE2E2; color: #991B1B; }
+        .tag-warning { background: #FEF3C7; color: #92400E; }
+        .tag-info { background: #DBEAFE; color: #1E40AF; }
+
+        /* Loader */
+        .loader { width: 48px; height: 48px; border: 5px solid #E2E8F0; border-bottom-color: var(--primary); border-radius: 50%; display: block; animation: rotation 1s linear infinite; margin: 0 auto 1.5rem auto; }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header Fixo -->
+    <header>
+        <div class="header-left">
+            <h1>Controle Interno de Progressão de Dependência</h1>
+            <p>Ano letivo 2026 | CRE de Blumenau | Conectado ao Google Sheets</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn-icon" onclick="loadDataFromUrl()" title="Recarregar Dados">
+                <i class="fas fa-sync-alt"></i>
+            </button>
+            <button class="btn-icon" onclick="toggleDarkMode()" title="Alternar Modo Escuro">
+                <i class="fas fa-moon"></i>
+            </button>
+            <button class="btn-icon" title="Ajuda">
+                <i class="fas fa-question-circle"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="main-container">
+
+        <!-- Tela de Carregamento -->
+        <section id="loading-screen">
+            <div class="loading-box">
+                <div id="loader" class="loader"></div>
+                <h3 id="loading-text" style="margin-top:0; color: var(--primary);">Conectando à base de dados...</h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Buscando informações da planilha na nuvem.</p>
+            </div>
+        </section>
+
+        <!-- Barra de Filtros -->
+        <nav class="filters-bar" id="filters-nav">
+            <div class="filter-item">
+                <label><i class="fas fa-school"></i> Unidade Escolar</label>
+                <select id="selEscola"><option value="all">Todas as Unidades</option></select>
+            </div>
+            <div class="filter-item">
+                <label><i class="fas fa-book"></i> Série</label>
+                <select id="selSerie"><option value="all">Todas as Séries</option></select>
+            </div>
+            <div class="filter-item">
+                <label><i class="fas fa-bookmark"></i> Disciplina</label>
+                <select id="selDisciplina"><option value="all">Todas as Disciplinas</option></select>
+            </div>
+            <button class="btn-reset" onclick="resetFilters()"><i class="fas fa-undo"></i> Resetar</button>
+        </nav>
+
+        <!-- KPIs -->
+        <div class="kpi-grid" id="kpi-panel">
+            <!-- KPI 1 -->
+            <div class="kpi-card kpi-blue">
+                <div class="kpi-header">
+                    <div class="kpi-icon bg-blue"><i class="fas fa-user-graduate"></i></div>
+                    <span class="badge"><i class="fas fa-chart-line"></i> Ativos</span>
+                </div>
+                <div class="kpi-value" id="kpi-alunos">0</div>
+                <div class="kpi-label">Alunos com Dependência</div>
+            </div>
+            <!-- KPI 2 -->
+            <div class="kpi-card kpi-purple">
+                <div class="kpi-header">
+                    <div class="kpi-icon bg-purple"><i class="fas fa-layer-group"></i></div>
+                    <span class="badge warning">Crítico</span>
+                </div>
+                <div class="kpi-value" id="kpi-deps">0</div>
+                <div class="kpi-label">Total de Dependências</div>
+            </div>
+            <!-- KPI 3 -->
+            <div class="kpi-card kpi-green">
+                <div class="kpi-header">
+                    <div class="kpi-icon bg-green"><i class="fas fa-ruler-combined"></i></div>
+                </div>
+                <div class="kpi-value" id="kpi-media">0</div>
+                <div class="kpi-label">Média por Aluno</div>
+            </div>
+            <!-- KPI 4 -->
+            <div class="kpi-card kpi-red">
+                <div class="kpi-header">
+                    <div class="kpi-icon bg-red"><i class="fas fa-school"></i></div>
+                </div>
+                <div class="kpi-value" id="kpi-escolas">0</div>
+                <div class="kpi-label">Unidades no Filtro</div>
+            </div>
+        </div>
+
+        <!-- Gráficos -->
+        <section class="charts-section charts-grid" id="charts-panel">
+            <!-- Disciplinas (Barra Horizontal) -->
+            <div class="chart-card col-span-8">
+                <div class="chart-header">
+                    <h3 class="chart-title">Disciplinas com Maior Índice de Reprovações</h3>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="chartDisciplinas"></canvas>
+                </div>
+            </div>
+
+            <!-- BNCC (Radar) - Com Tooltips Inteligentes -->
+            <div class="chart-card col-span-4">
+                <div class="chart-header">
+                    <h3 class="chart-title">
+                        Áreas do Conhecimento (BNCC)
+                        <div class="info-tooltip">
+                            <i class="fas fa-info-circle"></i>
+                            <span class="tooltip-text">
+                                Este gráfico de radar (teia) mostra a concentração de dependências por área. 
+                                Quanto mais "esticada" a ponta, maior a dificuldade pedagógica naquele eixo.
+                            </span>
+                        </div>
+                    </h3>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="chartBNCC"></canvas>
+                </div>
+            </div>
+
+            <!-- Distribuição por Série (Stacked) -->
+            <div class="chart-card col-span-8">
+                <div class="chart-header">
+                    <h3 class="chart-title">Distribuição por Série e Área</h3>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="chartSeries"></canvas>
+                </div>
+            </div>
+
+            <!-- Histograma Alunos -->
+            <div class="chart-card col-span-4">
+                <div class="chart-header">
+                    <h3 class="chart-title">Dependências por Aluno</h3>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="chartHistograma"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabela -->
+        <section class="table-section" id="table-panel">
+            <div class="table-controls">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h3 style="margin:0; font-size:1.1rem;">Detalhamento dos Dados</h3>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="searchInput" class="search-input" placeholder="Buscar aluno ou escola..." onkeyup="filterTable()">
+                    <button class="btn-reset" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Exportar</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>Unidade Escolar</th>
+                            <th>Matrícula</th>
+                            <th>Série</th>
+                            <th>Qtde Dep.</th>
+                            <th>Disciplinas</th>
+                            <th>Área Principal</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+
+<script>
+    // --- Configuração & Dados ---
+    // Usamos um Proxy CORS (AllOrigins) para contornar a restrição de acesso local
+    // ATUALIZADO COM O NOVO LINK DO GOOGLE SHEETS
+    const TARGET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRDHQuI2elPFI-1MZxRnH0JwQF6TLqn4hTwRLlYLuaXBzrhs6oYERzAxgdg7Ld2C6102ELXATUx3UrN/pub?output=csv";
+    const SHEET_URL = `https://api.allorigins.win/raw?url=${encodeURIComponent(TARGET_URL)}`;
+
+    const bnccMap = {
+        'Linguagens': ['PORTUGUESA', 'LÍNGUA PORTUGUESA', 'ARTE', 'INGLES', 'INGLÊS', 'ESPANHOL', 'EDUCAÇÃO FÍSICA', 'LITERATURA'],
+        'Matemática': ['MATEMATICA', 'MATEMÁTICA'],
+        'Ciências da Natureza': ['BIOLOGIA', 'FISICA', 'FÍSICA', 'QUIMICA', 'QUÍMICA'],
+        'Ciências Humanas': ['HISTORIA', 'HISTÓRIA', 'GEOGRAFIA', 'SOCIOLOGIA', 'FILOSOFIA'],
+        'Técnico/Outros': ['CONTABILIDADE', 'ADMINISTRAÇÃO', 'DESENHO', 'PRÁTICAS', 'ECONOMIA', 'DIREITO']
+    };
+
+    const bnccDescriptions = {
+        'Linguagens': 'Envolve Língua Portuguesa, Artes, Ed. Física e Inglês. Indica desafios na comunicação, interpretação de texto e expressão.',
+        'Matemática': 'Envolve lógica, raciocínio abstrato e cálculos. Fundamental para o desenvolvimento do pensamento crítico.',
+        'Ciências da Natureza': 'Biologia, Física e Química. Reflete a compreensão do mundo natural, fenômenos e método científico.',
+        'Ciências Humanas': 'História, Geografia, Sociologia e Filosofia. Relacionado à compreensão da sociedade, tempo e espaço.',
+        'Técnico/Outros': 'Disciplinas profissionalizantes ou específicas. Foco em habilidades técnicas e práticas.'
+    };
+
+    let rawData = [];
+    let filteredData = [];
+    let charts = {};
+
+    // --- Inicialização Automática ---
+    window.addEventListener('DOMContentLoaded', () => {
+        loadDataFromUrl();
+    });
+
+    async function loadDataFromUrl() {
+        const loadingScreen = document.getElementById('loading-screen');
+        const loadingText = document.getElementById('loading-text');
+        
+        // Reset da interface para estado de carregamento
+        loadingScreen.style.display = 'flex';
+        document.getElementById('filters-nav').style.display = 'none';
+        document.getElementById('kpi-panel').style.display = 'none';
+        document.getElementById('charts-panel').style.display = 'none';
+        document.getElementById('table-panel').style.display = 'none';
+
+        try {
+            loadingText.textContent = "Baixando dados...";
+            
+            // Fetch dos dados via Proxy
+            const response = await fetch(SHEET_URL);
+            
+            if (!response.ok) {
+                throw new Error(`Erro HTTP: ${response.status}`);
+            }
+
+            const csvText = await response.text();
+            
+            // Verifica se veio um erro do Proxy
+            if (csvText.includes("Could not retrieve")) {
+                throw new Error("O servidor proxy não conseguiu acessar a planilha. Verifique se o link é público.");
+            }
+
+            loadingText.textContent = "Processando informações...";
+            
+            // Pequeno delay para permitir a renderização do texto antes do processamento pesado
+            setTimeout(() => {
+                try {
+                    processCSV(csvText);
+                    initDashboard();
+                    loadingScreen.style.display = 'none';
+                } catch (err) {
+                    alert("Erro ao processar planilha: " + err.message);
+                    loadingText.textContent = "Erro no processamento.";
+                }
+            }, 100);
+
+        } catch (error) {
+            console.error(error);
+            loadingText.textContent = "Falha na conexão.";
+            loadingScreen.innerHTML += `<p style="color:red; margin-top:10px;">${error.message}</p>`;
+            alert("Não foi possível carregar os dados. Detalhes: " + error.message);
+        }
+    }
+
+    function normalize(str) {
+        if(!str) return "";
+        return str.toString().trim().toUpperCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/\s+/g, " ")
+            .replace("LINGUA ", "")
+            .replace("ESTRANGEIRA ", "")
+            .replace("PORTUGUESA E LITERATURA", "PORTUGUESA");
+    }
+
+    function getBNCCArea(disciplina) {
+        for (const [area, discs] of Object.entries(bnccMap)) {
+            if (discs.some(d => disciplina.includes(d))) return area;
+        }
+        return 'Técnico/Outros';
+    }
+
+    // --- Parser CSV que respeita aspas do Google Sheets ---
+    function parseCSVLine(text) {
+        const result = [];
+        let cell = '';
+        let inQuotes = false;
+        
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            
+            if (char === '"') {
+                inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+                result.push(cell);
+                cell = '';
+            } else {
+                cell += char;
+            }
+        }
+        result.push(cell); // Adiciona a última célula
+        return result;
+    }
+
+    // --- Processamento ---
+    function processCSV(text) {
+        const lines = text.split(/\r?\n/);
+        if(lines.length < 2) throw new Error("Arquivo vazio ou formato inválido.");
+
+        // Cabeçalho
+        const header = parseCSVLine(lines[0]).map(normalize);
+        
+        const idxEscola = header.findIndex(h => h.includes("UNIDADE"));
+        const idxMatricula = header.findIndex(h => h.includes("MATRICULA"));
+        const idxSerie = header.findIndex(h => h.includes("SERIE"));
+        
+        // Identificar colunas de dependência
+        const idxDeps = [];
+        header.forEach((h, i) => {
+            if(h.includes("DISCIPLINA") || h.includes("DEPENDENCIA")) idxDeps.push(i);
+        });
+
+        const studentsMap = new Map();
+
+        for(let i=1; i<lines.length; i++) {
+            if (!lines[i].trim()) continue;
+
+            const cols = parseCSVLine(lines[i]);
+            
+            if(cols.length < idxEscola) continue;
+
+            const escola = cols[idxEscola]?.trim();
+            const matricula = cols[idxMatricula]?.trim();
+            
+            if(!escola || !matricula) continue;
+
+            let serie = cols[idxSerie]?.trim();
+            serie = serie ? (isNaN(serie) ? serie : `${serie}ª Série`) : "Não Inf.";
+
+            // Coletar disciplinas desta linha
+            const disciplinasLinha = [];
+            idxDeps.forEach(idx => {
+                const d = normalize(cols[idx]);
+                if(d && d.length > 2) disciplinasLinha.push(d);
+            });
+
+            if(disciplinasLinha.length > 0) {
+                if (studentsMap.has(matricula)) {
+                    const alunoExistente = studentsMap.get(matricula);
+                    disciplinasLinha.forEach(d => {
+                        if (!alunoExistente.disciplinas.includes(d)) {
+                            alunoExistente.disciplinas.push(d);
+                            alunoExistente.areas.push(getBNCCArea(d)); 
+                        }
+                    });
+                } else {
+                    studentsMap.set(matricula, {
+                        escola, 
+                        matricula, 
+                        serie, 
+                        disciplinas: disciplinasLinha,
+                        areas: disciplinasLinha.map(getBNCCArea)
+                    });
+                }
+            }
+        }
+        
+        rawData = Array.from(studentsMap.values());
+        filteredData = [...rawData];
+        
+        console.log(`Linhas processadas: ${lines.length}, Alunos carregados: ${rawData.length}`);
+    }
+
+    // --- UI Logic ---
+    function initDashboard() {
+        document.getElementById('filters-nav').style.display = 'flex';
+        document.getElementById('kpi-panel').style.display = 'grid';
+        document.getElementById('charts-panel').style.display = 'grid';
+        document.getElementById('table-panel').style.display = 'block';
+
+        populateFilters();
+        updateUI();
+    }
+
+    function populateFilters() {
+        const escolas = new Set();
+        const series = new Set();
+        const disc = new Set();
+
+        rawData.forEach(row => {
+            escolas.add(row.escola);
+            series.add(row.serie);
+            row.disciplinas.forEach(d => disc.add(d));
+        });
+
+        fillSelect('selEscola', Array.from(escolas).sort());
+        fillSelect('selSerie', Array.from(series).sort());
+        fillSelect('selDisciplina', Array.from(disc).sort());
+
+        ['selEscola', 'selSerie', 'selDisciplina'].forEach(id => {
+            // Remove listeners antigos clonando o nó (hack simples)
+            const oldEl = document.getElementById(id);
+            const newEl = oldEl.cloneNode(true);
+            oldEl.parentNode.replaceChild(newEl, oldEl);
+            
+            newEl.addEventListener('change', () => {
+                applyFilters();
+                updateUI();
+            });
+        });
+    }
+
+    function fillSelect(id, list) {
+        const sel = document.getElementById(id);
+        sel.innerHTML = '<option value="all">Todos(as)</option>';
+        list.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            sel.appendChild(opt);
+        });
+    }
+
+    function applyFilters() {
+        const fEscola = document.getElementById('selEscola').value;
+        const fSerie = document.getElementById('selSerie').value;
+        const fDisc = document.getElementById('selDisciplina').value;
+
+        filteredData = rawData.filter(row => {
+            const mEscola = fEscola === 'all' || row.escola === fEscola;
+            const mSerie = fSerie === 'all' || row.serie === fSerie;
+            const mDisc = fDisc === 'all' || row.disciplinas.some(d => d.includes(fDisc));
+            return mEscola && mSerie && mDisc;
+        });
+    }
+
+    function resetFilters() {
+        document.getElementById('selEscola').value = 'all';
+        document.getElementById('selSerie').value = 'all';
+        document.getElementById('selDisciplina').value = 'all';
+        applyFilters();
+        updateUI();
+    }
+
+    function updateUI() {
+        updateKPIs();
+        updateCharts();
+        updateTable();
+    }
+
+    // --- Visualizações ---
+    function updateKPIs() {
+        const totalAlunos = filteredData.length;
+        const totalDeps = filteredData.reduce((acc, r) => acc + r.disciplinas.length, 0);
+        const totalEscolas = new Set(filteredData.map(d => d.escola)).size;
+        const media = totalAlunos ? (totalDeps / totalAlunos).toFixed(2) : 0;
+
+        animateValue('kpi-alunos', totalAlunos);
+        animateValue('kpi-deps', totalDeps);
+        document.getElementById('kpi-media').textContent = media;
+        animateValue('kpi-escolas', totalEscolas);
+    }
+
+    function updateCharts() {
+        const counts = {
+            disciplina: {},
+            bncc: {},
+            series: {},
+            histograma: {1:0, 2:0, 3:0, '4+':0}
+        };
+
+        filteredData.forEach(row => {
+            row.disciplinas.forEach((d, i) => {
+                counts.disciplina[d] = (counts.disciplina[d] || 0) + 1;
+                const area = row.areas[i];
+                counts.bncc[area] = (counts.bncc[area] || 0) + 1;
+                
+                if(!counts.series[row.serie]) counts.series[row.serie] = {};
+                counts.series[row.serie][area] = (counts.series[row.serie][area] || 0) + 1;
+            });
+
+            const qtd = row.disciplinas.length;
+            if(qtd >= 4) counts.histograma['4+']++;
+            else counts.histograma[qtd]++;
+        });
+
+        // 1. Chart Disciplinas (Horizontal)
+        const sortedDisc = Object.entries(counts.disciplina).sort((a,b) => b[1] - a[1]).slice(0, 8);
+        renderChart('chartDisciplinas', 'bar', {
+            labels: sortedDisc.map(x => x[0]),
+            datasets: [{
+                label: 'Reprovações',
+                data: sortedDisc.map(x => x[1]),
+                backgroundColor: '#3B82F6',
+                borderRadius: 4
+            }]
+        }, { 
+            indexAxis: 'y', 
+            plugins: { legend: { display: false } } 
+        });
+
+        // 2. Chart BNCC (Radar)
+        const totalBNCC = Object.values(counts.bncc).reduce((a, b) => a + b, 0);
+        
+        renderChart('chartBNCC', 'radar', {
+            labels: Object.keys(bnccMap),
+            datasets: [{
+                label: 'Volume',
+                data: Object.keys(bnccMap).map(k => counts.bncc[k] || 0),
+                backgroundColor: 'rgba(124, 58, 237, 0.2)',
+                borderColor: '#7C3AED',
+                pointBackgroundColor: '#7C3AED',
+                pointBorderColor: '#fff',
+                pointHoverBackgroundColor: '#fff',
+                pointHoverBorderColor: '#7C3AED'
+            }]
+        }, {
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(0,0,0,0.1)' },
+                    grid: { color: 'rgba(0,0,0,0.1)' },
+                    pointLabels: { font: { size: 11, family: 'Inter' }, color: '#64748B' },
+                    ticks: { backdropColor: 'transparent' }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        title: function(context) { return context[0].label.toUpperCase(); },
+                        label: function(context) {
+                            const value = context.raw;
+                            const percentage = totalBNCC > 0 ? ((value / totalBNCC) * 100).toFixed(1) : 0;
+                            return ` Dependências: ${value} (${percentage}%)`;
+                        },
+                        afterBody: function(context) {
+                            const area = context[0].label;
+                            const desc = bnccDescriptions[area] || 'Área técnica ou diversificada.';
+                            return '\n' + splitText(desc, 40).join('\n'); 
+                        }
+                    },
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    titleColor: '#A78BFA',
+                    bodyColor: '#F8FAFC',
+                    bodyFont: { size: 13 },
+                    footerFont: { style: 'italic' },
+                    padding: 12,
+                    borderColor: '#7C3AED',
+                    borderWidth: 1,
+                    displayColors: false
+                }
+            }
+        });
+
+        // 3. Chart Series (Stacked)
+        const seriesLabels = Object.keys(counts.series).sort();
+        const areas = Object.keys(bnccMap);
+        const datasets = areas.map((area, idx) => {
+            const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
+            return {
+                label: area,
+                data: seriesLabels.map(s => counts.series[s][area] || 0),
+                backgroundColor: colors[idx % colors.length],
+                stack: 'Stack 0'
+            };
+        });
+
+        renderChart('chartSeries', 'bar', {
+            labels: seriesLabels,
+            datasets: datasets
+        }, {
+            scales: { x: { stacked: true }, y: { stacked: true } }
+        });
+
+        // 4. Histograma
+        renderChart('chartHistograma', 'bar', {
+            labels: ['1 Dep.', '2 Dep.', '3 Dep.', '4+ Dep.'],
+            datasets: [{
+                label: 'Alunos',
+                data: Object.values(counts.histograma),
+                backgroundColor: ['#16A34A', '#FBBF24', '#F87171', '#DC2626'],
+                borderRadius: 6
+            }]
+        }, { plugins: { legend: { display: false } } });
+    }
+
+    function renderChart(id, type, data, options = {}) {
+        if(charts[id]) charts[id].destroy();
+        const ctx = document.getElementById(id).getContext('2d');
+        
+        if(id === 'chartDisciplinas') {
+            const gradient = ctx.createLinearGradient(0, 0, 300, 0);
+            gradient.addColorStop(0, '#1E40AF');
+            gradient.addColorStop(1, '#3B82F6');
+            data.datasets[0].backgroundColor = gradient;
+        }
+
+        const commonOpt = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                    titleFont: { family: 'Inter', size: 13 },
+                    bodyFont: { family: 'Inter', size: 12 },
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: true
+                },
+                legend: { labels: { font: { family: 'Inter' }, usePointStyle: true } }
+            },
+            ...options
+        };
+
+        charts[id] = new Chart(ctx, { type, data, options: commonOpt });
+    }
+
+    // Helper para quebrar texto no tooltip
+    function splitText(text, maxLineLength) {
+        const words = text.split(' ');
+        const lines = [];
+        let currentLine = words[0];
+        for (let i = 1; i < words.length; i++) {
+            if (currentLine.length + 1 + words[i].length <= maxLineLength) {
+                currentLine += ' ' + words[i];
+            } else {
+                lines.push(currentLine);
+                currentLine = words[i];
+            }
+        }
+        lines.push(currentLine);
+        return lines;
+    }
+
+    function updateTable() {
+        const tbody = document.querySelector("#dataTable tbody");
+        tbody.innerHTML = "";
+        
+        filteredData.slice(0, 100).forEach(row => {
+            const tr = document.createElement("tr");
+            const count = row.disciplinas.length;
+            let badgeClass = 'tag-info';
+            if(count > 2) badgeClass = 'tag-warning';
+            if(count > 3) badgeClass = 'tag-danger';
+
+            tr.innerHTML = `
+                <td>${row.escola}</td>
+                <td>${row.matricula}</td>
+                <td>${row.serie}</td>
+                <td><span class="tag ${badgeClass}">${count}</span></td>
+                <td style="font-size:0.85rem; color:var(--text-muted);">${row.disciplinas.join(", ")}</td>
+                <td>${row.areas[0] || '-'}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function animateValue(id, end) {
+        const obj = document.getElementById(id);
+        const start = parseInt(obj.textContent) || 0;
+        if (start === end) return;
+        const duration = 1000;
+        const startTime = performance.now();
+        
+        function update(currentTime) {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const ease = 1 - Math.pow(1 - progress, 3);
+            
+            obj.textContent = Math.floor(start + (end - start) * ease);
+            
+            if (progress < 1) requestAnimationFrame(update);
+            else obj.textContent = end;
+        }
+        requestAnimationFrame(update);
+    }
+
+    function filterTable() {
+        const term = document.getElementById('searchInput').value.toUpperCase();
+        const rows = document.querySelectorAll("#dataTable tbody tr");
+        rows.forEach(row => {
+            const txt = row.innerText.toUpperCase();
+            row.style.display = txt.includes(term) ? "" : "none";
+        });
+    }
+
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark');
+        const icon = document.querySelector('.btn-icon i.fa-moon');
+        if(icon) {
+            icon.classList.toggle('fa-moon');
+            icon.classList.toggle('fa-sun');
+        }
+    }
+
+    function exportCSV() {
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "Unidade Escolar,Matricula,Serie,Qtd Dependencias,Disciplinas\n";
+        filteredData.forEach(row => {
+            const line = `"${row.escola}","${row.matricula}","${row.serie}","${row.disciplinas.length}","${row.disciplinas.join('; ')}"`;
+            csvContent += line + "\r\n";
+        });
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "dados_dependencia.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+</body>
+</html>
